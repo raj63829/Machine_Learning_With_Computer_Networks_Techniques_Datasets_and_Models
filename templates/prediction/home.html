@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}Predictions — NetGuard AI{% endblock %}
+{% block topbar_title %}<i class="fa fa-search" style="color:var(--accent)"></i> Prediction Interface{% endblock %}
+{% block content %}
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+  <a href="/prediction/attack/" style="text-decoration:none">
+    <div class="card-ng accent-red" style="cursor:pointer;transition:.2s" onmouseenter="this.style.transform='translateY(-3px)'" onmouseleave="this.style.transform=''">
+      <div style="font-size:40px;margin-bottom:12px">🛡️</div>
+      <div class="section-title"><i class="fa fa-shield-halved"></i> Attack Detection</div>
+      <p style="font-size:13px;color:var(--muted);margin-top:8px;line-height:1.6">
+        Enter network parameters to detect if traffic is <strong>Normal</strong>,
+        <strong>DDoS</strong>, <strong>PortScan</strong>, <strong>Botnet</strong>, or <strong>BruteForce</strong> attack.
+      </p>
+      <div style="margin-top:14px" class="btn-ng btn-danger-ng"><i class="fa fa-arrow-right"></i> Run Detection</div>
+    </div>
+  </a>
+  <a href="/prediction/status/" style="text-decoration:none">
+    <div class="card-ng accent-green" style="cursor:pointer;transition:.2s" onmouseenter="this.style.transform='translateY(-3px)'" onmouseleave="this.style.transform=''">
+      <div style="font-size:40px;margin-bottom:12px">💓</div>
+      <div class="section-title"><i class="fa fa-heartbeat"></i> Network Health</div>
+      <p style="font-size:13px;color:var(--muted);margin-top:8px;line-height:1.6">
+        Predict network health state: <strong>Normal</strong>, <strong>Warning</strong>,
+        or <strong>Critical</strong> — based on 11 real-time metrics.
+      </p>
+      <div style="margin-top:14px" class="btn-ng btn-green-ng"><i class="fa fa-arrow-right"></i> Check Health</div>
+    </div>
+  </a>
+</div>
+{% endblock %}

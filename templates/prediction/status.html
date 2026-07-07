@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% load dict_filters %}
+{% block title %}Network Health — NetGuard AI{% endblock %}
+{% block topbar_title %}<i class="fa fa-heartbeat" style="color:var(--accent2)"></i> Network Health Prediction{% endblock %}
+{% block content %}
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+  <div class="form-ng">
+    <div class="section-title" style="margin-bottom:18px"><i class="fa fa-sliders"></i> Network Parameters</div>
+    <form method="post">
+      {% csrf_token %}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        {% for field,label,mn,mx,def in fields %}
+        <div>
+          <label>{{ label }}</label>
+          <input type="number" name="{{ field }}" value="{{ request.POST|dict_get:field|default:def }}" min="{{ mn }}" max="{{ mx }}" step="any">
+        </div>
+        {% endfor %}
+      </div>
+      <div style="margin-top:18px;display:flex;gap:10px">
+        <button class="btn-ng btn-green-ng" type="submit"><i class="fa fa-heartbeat"></i> Check Health</button>
+        <button class="btn-ng btn-ghost-ng" type="reset"><i class="fa fa-rotate-left"></i> Reset</button>
+      </div>
+    </form>
+  </div>
+
+  <div>
+    {% if result %}
+      {% if result.error %}
+      <div class="alert-ng alert-danger">{{ result.error }}</div>
+      {% else %}
+      <div class="result-box" style="border-color:{{ result.color }};background:{{ result.color }}15">
+        <div style="font-size:48px;margin-bottom:8px">{{ result.icon }}</div>
+        <div style="font-size:14px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px">Network Status</div>
+        <div style="font-size:36px;font-weight:800;color:{{ result.color }};margin-bottom:4px">{{ result.label }}</div>
+        <div style="font-size:28px;font-weight:700;color:var(--white)">{{ result.confidence }}%</div>
+        <div style="font-size:12px;color:var(--muted)">Confidence</div>
+      </div>
+      <div class="card-ng" style="margin-top:16px">
+        <div class="section-title" style="margin-bottom:12px"><i class="fa fa-chart-bar"></i> Status Probabilities</div>
+        <canvas id="statusProba" height="120"></canvas>
+      </div>
+      {% endif %}
+    {% else %}
+    <div class="card-ng" style="text-align:center;padding:40px">
+      <div style="font-size:48px;margin-bottom:12px">💓</div>
+      <div style="font-size:15px;font-weight:600;color:var(--white)">Network Health Check</div>
+      <p style="font-size:13px;color:var(--muted);margin-top:6px">Enter parameters and click Check Health.</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+{% if result and not result.error %}
+<script>
+const labels = [{% for cls,p in result.proba %}'{{ cls }}',{% endfor %}];
+const data   = [{% for cls,p in result.proba %}{{ p }},{% endfor %}];
+new Chart(document.getElementById('statusProba'),{
+  type:'doughnut',
+  data:{labels,datasets:[{data,backgroundColor:['#3fb950','#ffa657','#f78166'],borderColor:'#0d1117',borderWidth:2}]},
+  options:{responsive:true,cutout:'55%',plugins:{legend:{labels:{color:'#8b949e'}},tooltip:{callbacks:{label:ctx=>ctx.raw+'%'}}}}
+});
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,112 @@
+{% extends 'base.html' %}
+{% block title %}Dataset Management — NetGuard AI{% endblock %}
+{% block topbar_title %}<i class="fa fa-database" style="color:var(--accent)"></i> Dataset Management{% endblock %}
+
+{% block content %}
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+  <!-- Dataset File Status Card -->
+  <div class="card-ng accent-blue">
+    <div class="section-title" style="margin-bottom:16px"><i class="fa fa-file-csv"></i> Dataset File Status</div>
+    {% if file_exists %}
+      <div style="display:flex;gap:16px;align-items:center;margin-bottom:20px">
+        <div style="font-size:48px">📄</div>
+        <div>
+          <div style="font-size:16px;font-weight:700;color:var(--white)">Network_Management_Dataset_50000.csv</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:2px">
+            Size: <strong style="color:var(--white)">{{ file_size_mb }} MB</strong> &nbsp;|&nbsp;
+            Modified: <strong style="color:var(--white)">{{ file_date|date:"Y-m-d H:i:s" }}</strong>
+          </div>
+        </div>
+      </div>
+    {% else %}
+      <div class="alert-ng alert-danger" style="margin-bottom:20px">
+        <i class="fa fa-circle-exclamation"></i> No dataset CSV file found in media/datasets/
+      </div>
+    {% endif %}
+
+    <!-- Upload Form -->
+    <div class="form-ng" style="background:#0d1117;border-color:var(--border)">
+      <div class="card-title" style="margin-bottom:10px">Upload/Replace CSV Dataset</div>
+      <form method="post" action="{% url 'upload_csv' %}" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div style="display:flex;gap:10px;align-items:center">
+          <input type="file" name="csv_file" accept=".csv" required style="flex:1">
+          <button class="btn-ng btn-primary-ng" type="submit"><i class="fa fa-upload"></i> Upload</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- DB Import Status Card -->
+  <div class="card-ng accent-green">
+    <div class="section-title" style="margin-bottom:16px"><i class="fa fa-server"></i> Database Import Status</div>
+    <div class="stat-grid" style="margin-bottom:20px">
+      <div class="card-ng" style="background:#0d1117;padding:12px 16px;margin:0">
+        <div class="card-title" style="font-size:11px">Imported Records</div>
+        <div class="card-value" style="font-size:24px">{{ db_records_count|floatformat:"0" }}</div>
+      </div>
+      <div class="card-ng" style="background:#0d1117;padding:12px 16px;margin:0;border-top-color:var(--danger)">
+        <div class="card-title" style="font-size:11px">Active Alerts</div>
+        <div class="card-value" style="font-size:24px;color:var(--danger)">{{ alerts_count }}</div>
+      </div>
+    </div>
+
+    {% if db_records_count == 0 %}
+      <div class="alert-ng alert-info"><i class="fa fa-info-circle"></i> Database is empty. Import the dataset to enable filtering and reports.</div>
+    {% else %}
+      <div class="alert-ng alert-success"><i class="fa fa-circle-check"></i> Database populated. Ready for search, visualization, and training.</div>
+    {% endif %}
+
+    <form method="post" action="{% url 'import_dataset' %}">
+      {% csrf_token %}
+      <button class="btn-ng btn-green-ng" type="submit" style="width:100%;justify-content:center;padding:12px">
+        <i class="fa fa-rotate"></i> {% if db_records_count == 0 %}Import Dataset to DB{% else %}Re-Import / Sync Dataset{% endif %}
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- Recent Active Alerts Section -->
+<div class="card-ng" style="margin-top:20px">
+  <div class="section-header">
+    <div class="section-title"><i class="fa fa-bell" style="color:var(--danger)"></i> Recent Active Alerts</div>
+    <a href="{% url 'view_alerts' %}" class="btn-ng btn-ghost-ng"><i class="fa fa-arrow-right"></i> All Alerts</a>
+  </div>
+  {% if latest_alerts %}
+    <table class="table-ng" style="margin-top:10px">
+      <thead>
+        <tr>
+          <th>Severity</th>
+          <th>Alert Type</th>
+          <th>Message</th>
+          <th>Timestamp</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for alert in latest_alerts %}
+          <tr>
+            <td>
+              {% if alert.severity == 'critical' %}
+                <span style="background:rgba(247,129,102,.15);color:var(--danger);padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700">CRITICAL</span>
+              {% elif alert.severity == 'high' %}
+                <span style="background:rgba(255,166,87,.15);color:var(--warn);padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700">HIGH</span>
+              {% else %}
+                <span style="background:rgba(88,166,255,.15);color:var(--accent);padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700">MEDIUM</span>
+              {% endif %}
+            </td>
+            <td><strong>{{ alert.alert_type }}</strong></td>
+            <td>{{ alert.message }}</td>
+            <td style="color:var(--muted)">{{ alert.timestamp|date:"Y-m-d H:i:s" }}</td>
+            <td>
+              <a href="{% url 'resolve_alert' alert.id %}" class="btn-ng btn-green-ng" style="padding:4px 8px;font-size:11px"><i class="fa fa-check"></i> Resolve</a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p style="font-size:13px;color:var(--muted);text-align:center;padding:24px">No active alerts generated. Import data or classification results to analyze network traffic.</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% block title %}Data Visualize — NetGuard AI{% endblock %}
+{% block topbar_title %}<i class="fa fa-chart-pie" style="color:var(--accent)"></i> Data Visualization{% endblock %}
+{% block content %}
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px">
+  <div class="chart-wrap">
+    <div class="section-title" style="margin-bottom:12px"><i class="fa fa-chart-pie"></i> Attack Type Distribution</div>
+    <img src="data:image/png;base64,{{ pie_attack }}" class="chart-img" alt="Attack Pie">
+  </div>
+  <div class="chart-wrap">
+    <div class="section-title" style="margin-bottom:12px"><i class="fa fa-chart-pie"></i> Network Status Distribution</div>
+    <img src="data:image/png;base64,{{ pie_status }}" class="chart-img" alt="Status Pie">
+  </div>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+  <div class="chart-wrap">
+    <div class="section-title" style="margin-bottom:12px"><i class="fa fa-chart-bar"></i> Protocol Usage</div>
+    <img src="data:image/png;base64,{{ bar_proto }}" class="chart-img" alt="Protocol Bar">
+  </div>
+  <div class="chart-wrap">
+    <div class="section-title" style="margin-bottom:12px"><i class="fa fa-chart-pie"></i> Attack vs Normal (Interactive)</div>
+    <canvas id="interactivePie" height="260"></canvas>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+new Chart(document.getElementById('interactivePie'),{
+  type:'doughnut',
+  data:{
+    labels:['Normal Traffic','DDoS','Botnet','PortScan','BruteForce'],
+    datasets:[{data:[37496,3947,3028,2988,2541],
+      backgroundColor:['#3fb950','#f78166','#d2a8ff','#ffa657','#ff7b72'],
+      borderColor:'#0d1117',borderWidth:2,hoverOffset:8}]
+  },
+  options:{responsive:true,cutout:'60%',
+    plugins:{legend:{position:'right',labels:{color:'#8b949e',padding:12,font:{size:12}}},
+      tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${ctx.raw.toLocaleString()}`}}}}
+});
+</script>
+{% endblock %}

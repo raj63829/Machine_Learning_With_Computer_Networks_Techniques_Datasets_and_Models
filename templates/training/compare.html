@@ -1,0 +1,140 @@
+{% extends 'base.html' %}
+{% block title %}Model Comparison — NetGuard AI{% endblock %}
+{% block topbar_title %}<i class="fa fa-chart-bar" style="color:var(--accent)"></i> Model Comparison{% endblock %}
+{% block content %}
+
+<div class="tab-pills" id="mainTabs">
+  <div class="tab-pill active" onclick="showTab('attack',this)">Attack Detection</div>
+  <div class="tab-pill" onclick="showTab('status',this)">Network Status</div>
+</div>
+
+<!-- Attack -->
+<div id="tab-attack">
+{% if attack_rows %}
+<div class="card-ng" style="margin-bottom:20px">
+  <div class="section-title" style="margin-bottom:14px"><i class="fa fa-shield-halved"></i> Attack Detection — All Models</div>
+  <table class="table-ng">
+    <thead><tr><th>Algorithm</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1-Score</th></tr></thead>
+    <tbody>
+    {% for r in attack_rows %}
+    <tr>
+      <td><strong style="color:var(--white)">{{ r.algorithm }}</strong></td>
+      <td><span class="badge-metric badge-acc">{{ r.accuracy }}%</span></td>
+      <td><span class="badge-metric badge-prec">{{ r.precision }}%</span></td>
+      <td><span class="badge-metric badge-rec">{{ r.recall }}%</span></td>
+      <td><span class="badge-metric badge-f1">{{ r.f1_score }}%</span></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px">
+  <div class="chart-wrap">
+    <div class="section-title" style="margin-bottom:10px"><i class="fa fa-chart-bar"></i> Metric Comparison</div>
+    <canvas id="attackBar" height="200"></canvas>
+  </div>
+  <div class="chart-wrap">
+    <div class="section-title" style="margin-bottom:10px"><i class="fa fa-chart-line"></i> Accuracy Radar</div>
+    <canvas id="attackRadar" height="200"></canvas>
+  </div>
+</div>
+{% if bar_img %}
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+  <div class="chart-wrap">
+    <img src="data:image/png;base64,{{ bar_img }}" class="chart-img">
+  </div>
+  <div class="chart-wrap">
+    <img src="data:image/png;base64,{{ line_img }}" class="chart-img">
+  </div>
+</div>
+{% endif %}
+{% else %}
+<div class="alert-ng alert-info"><i class="fa fa-info-circle"></i> Train attack models first.</div>
+{% endif %}
+</div>
+
+<!-- Status -->
+<div id="tab-status" style="display:none">
+{% if status_rows %}
+<div class="card-ng" style="margin-bottom:20px">
+  <div class="section-title" style="margin-bottom:14px"><i class="fa fa-heartbeat"></i> Network Status — All Models</div>
+  <table class="table-ng">
+    <thead><tr><th>Algorithm</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1-Score</th></tr></thead>
+    <tbody>
+    {% for r in status_rows %}
+    <tr>
+      <td><strong style="color:var(--white)">{{ r.algorithm }}</strong></td>
+      <td><span class="badge-metric badge-acc">{{ r.accuracy }}%</span></td>
+      <td><span class="badge-metric badge-prec">{{ r.precision }}%</span></td>
+      <td><span class="badge-metric badge-rec">{{ r.recall }}%</span></td>
+      <td><span class="badge-metric badge-f1">{{ r.f1_score }}%</span></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="chart-wrap">
+  <div class="section-title" style="margin-bottom:10px"><i class="fa fa-chart-bar"></i> Status Model Comparison</div>
+  <canvas id="statusBar" height="100"></canvas>
+</div>
+{% else %}
+<div class="alert-ng alert-info"><i class="fa fa-info-circle"></i> Train network status models first.</div>
+{% endif %}
+</div>
+
+{% endblock %}
+{% block extra_js %}
+<script>
+function showTab(id, el){
+  document.getElementById('tab-attack').style.display='none';
+  document.getElementById('tab-status').style.display='none';
+  document.getElementById('tab-'+id).style.display='block';
+  document.querySelectorAll('.tab-pill').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+}
+
+const barcfg = (labels,datasets) => ({
+  type:'bar', data:{labels,datasets},
+  options:{responsive:true,scales:{x:{ticks:{color:'#8b949e'},grid:{color:'#30363d'}},y:{min:0,max:105,ticks:{color:'#8b949e'},grid:{color:'#30363d'}}},plugins:{legend:{labels:{color:'#8b949e'}}}}
+});
+
+{% if attack_rows %}
+const al = [{% for r in attack_rows %}'{{ r.algorithm }}',{% endfor %}];
+const aa = [{% for r in attack_rows %}{{ r.accuracy }},{% endfor %}];
+const ap = [{% for r in attack_rows %}{{ r.precision }},{% endfor %}];
+const ar = [{% for r in attack_rows %}{{ r.recall }},{% endfor %}];
+const af = [{% for r in attack_rows %}{{ r.f1_score }},{% endfor %}];
+
+new Chart(document.getElementById('attackBar'), barcfg(al,[
+  {label:'Accuracy',data:aa,backgroundColor:'rgba(88,166,255,.75)',borderRadius:5},
+  {label:'Precision',data:ap,backgroundColor:'rgba(63,185,80,.75)',borderRadius:5},
+  {label:'Recall',data:ar,backgroundColor:'rgba(247,129,102,.75)',borderRadius:5},
+  {label:'F1',data:af,backgroundColor:'rgba(210,168,255,.75)',borderRadius:5},
+]));
+
+new Chart(document.getElementById('attackRadar'),{
+  type:'radar',
+  data:{labels:['Accuracy','Precision','Recall','F1'],
+    datasets: al.map((name,i)=>({label:name, data:[aa[i],ap[i],ar[i],af[i]],
+      borderColor:['#58a6ff','#3fb950','#f78166','#ffa657'][i],
+      backgroundColor:['rgba(88,166,255,.1)','rgba(63,185,80,.1)','rgba(247,129,102,.1)','rgba(255,166,87,.1)'][i],
+      pointBackgroundColor:['#58a6ff','#3fb950','#f78166','#ffa657'][i]}))},
+  options:{responsive:true,scales:{r:{ticks:{color:'#8b949e',backdropColor:'transparent'},grid:{color:'#30363d'},pointLabels:{color:'#c9d1d9'}}},plugins:{legend:{labels:{color:'#8b949e'}}}}
+});
+{% endif %}
+
+{% if status_rows %}
+const sl = [{% for r in status_rows %}'{{ r.algorithm }}',{% endfor %}];
+const sa = [{% for r in status_rows %}{{ r.accuracy }},{% endfor %}];
+const sp = [{% for r in status_rows %}{{ r.precision }},{% endfor %}];
+const sr = [{% for r in status_rows %}{{ r.recall }},{% endfor %}];
+const sf = [{% for r in status_rows %}{{ r.f1_score }},{% endfor %}];
+new Chart(document.getElementById('statusBar'), barcfg(sl,[
+  {label:'Accuracy',data:sa,backgroundColor:'rgba(88,166,255,.75)',borderRadius:5},
+  {label:'Precision',data:sp,backgroundColor:'rgba(63,185,80,.75)',borderRadius:5},
+  {label:'Recall',data:sr,backgroundColor:'rgba(247,129,102,.75)',borderRadius:5},
+  {label:'F1',data:sf,backgroundColor:'rgba(210,168,255,.75)',borderRadius:5},
+]));
+{% endif %}
+</script>
+{% endblock %}

@@ -1,0 +1,147 @@
+{% extends 'base.html' %}
+{% load dict_filters %}
+{% block title %}Results — {{ title }} — NetGuard AI{% endblock %}
+{% block topbar_title %}<i class="fa fa-chart-bar" style="color:var(--accent)"></i> {{ title }} — Training Results{% endblock %}
+
+{% block content %}
+<!-- Summary table from DB -->
+{% if db_rows %}
+<div class="card-ng" style="margin-bottom:20px">
+  <div class="section-title" style="margin-bottom:14px"><i class="fa fa-table"></i> All Models — Performance Summary</div>
+  <table class="table-ng">
+    <thead>
+      <tr>
+        <th>Algorithm</th>
+        <th>Accuracy</th>
+        <th>Precision</th>
+        <th>Recall</th>
+        <th>F1-Score</th>
+        <th>Rank</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in db_rows|dictsortreversed:"accuracy" %}
+      <tr>
+        <td><strong style="color:var(--white)">{{ row.algorithm }}</strong></td>
+        <td><span class="badge-metric badge-acc">{{ row.accuracy }}%</span></td>
+        <td><span class="badge-metric badge-prec">{{ row.precision }}%</span></td>
+        <td><span class="badge-metric badge-rec">{{ row.recall }}%</span></td>
+        <td><span class="badge-metric badge-f1">{{ row.f1_score }}%</span></td>
+        <td>
+          {% if forloop.first %}
+          <span style="color:#ffa657;font-weight:700;font-size:12px">🏆 Best</span>
+          {% else %}
+          <span style="color:var(--muted);font-size:12px">#{{ forloop.counter }}</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<!-- Comparison charts (Matplotlib) -->
+{% if bar_img %}
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px">
+  <div class="chart-wrap">
+    <div class="section-title" style="margin-bottom:12px"><i class="fa fa-chart-bar"></i> Grouped Metric Comparison</div>
+    <img src="data:image/png;base64,{{ bar_img }}" class="chart-img" alt="Bar comparison">
+  </div>
+  <div class="chart-wrap">
+    <div class="section-title" style="margin-bottom:12px"><i class="fa fa-chart-line"></i> Performance Trend Line</div>
+    <img src="data:image/png;base64,{{ line_img }}" class="chart-img" alt="Line trend">
+  </div>
+</div>
+{% endif %}
+
+<!-- Chart.js bar chart -->
+{% if results %}
+<div class="chart-wrap" style="margin-bottom:20px">
+  <div class="section-title" style="margin-bottom:12px"><i class="fa fa-chart-bar"></i> Interactive Comparison</div>
+  <canvas id="compareBar" height="90"></canvas>
+</div>
+
+<!-- Confusion Matrices -->
+<div class="section-title" style="margin-bottom:14px"><i class="fa fa-grid-2"></i> Confusion Matrices</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px">
+  {% for r in results %}
+  {% if cm_imgs %}
+  <div class="chart-wrap">
+    <div style="font-size:13px;font-weight:600;color:var(--white);margin-bottom:10px">
+      {{ r.algorithm }}
+      <span class="badge-metric badge-acc" style="margin-left:8px">{{ r.accuracy }}%</span>
+    </div>
+    <img src="data:image/png;base64,{{ cm_imgs|dict_get:r.algorithm }}" class="chart-img" alt="CM">
+  </div>
+  {% endif %}
+  {% endfor %}
+</div>
+
+<!-- Classification Reports -->
+<div class="section-title" style="margin-bottom:14px"><i class="fa fa-file-lines"></i> Classification Reports</div>
+<div class="tab-pills" id="reportTabs">
+  {% for r in results %}
+  <div class="tab-pill {% if forloop.first %}active{% endif %}" onclick="showReport('{{ r.algorithm|slugify }}', this)">
+    {{ r.algorithm }}
+  </div>
+  {% endfor %}
+</div>
+{% for r in results %}
+<div id="report-{{ r.algorithm|slugify }}" class="report-panel" style="{% if not forloop.first %}display:none{% endif %}">
+  <div class="card-ng">
+    <pre style="font-size:12px;color:var(--text);white-space:pre-wrap;line-height:1.6;margin:0">{{ r.report }}</pre>
+  </div>
+</div>
+{% endfor %}
+{% endif %}
+
+<div style="margin-top:20px;display:flex;gap:10px">
+  <a href="/training/" class="btn-ng btn-ghost-ng"><i class="fa fa-arrow-left"></i> Back to Training</a>
+  <a href="/training/compare/" class="btn-ng btn-primary-ng"><i class="fa fa-chart-bar"></i> Full Comparison</a>
+  {% if model_type == 'attack' %}
+  <a href="/prediction/attack/" class="btn-ng btn-green-ng"><i class="fa fa-search"></i> Run Prediction</a>
+  {% else %}
+  <a href="/prediction/status/" class="btn-ng btn-green-ng"><i class="fa fa-search"></i> Run Prediction</a>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function showReport(id, el) {
+  document.querySelectorAll('.report-panel').forEach(p => p.style.display='none');
+  document.querySelectorAll('.tab-pill').forEach(p => p.classList.remove('active'));
+  document.getElementById('report-' + id).style.display = 'block';
+  el.classList.add('active');
+}
+
+{% if results %}
+const labels = [{% for r in results %}'{{ r.algorithm }}',{% endfor %}];
+const acc   = [{% for r in results %}{{ r.accuracy }},{% endfor %}];
+const prec  = [{% for r in results %}{{ r.precision }},{% endfor %}];
+const rec   = [{% for r in results %}{{ r.recall }},{% endfor %}];
+const f1    = [{% for r in results %}{{ r.f1 }},{% endfor %}];
+
+new Chart(document.getElementById('compareBar'), {
+  type: 'bar',
+  data: {
+    labels,
+    datasets: [
+      {label:'Accuracy',  data:acc,  backgroundColor:'rgba(88,166,255,.75)',  borderRadius:5},
+      {label:'Precision', data:prec, backgroundColor:'rgba(63,185,80,.75)',   borderRadius:5},
+      {label:'Recall',    data:rec,  backgroundColor:'rgba(247,129,102,.75)', borderRadius:5},
+      {label:'F1-Score',  data:f1,   backgroundColor:'rgba(210,168,255,.75)', borderRadius:5},
+    ]
+  },
+  options:{
+    responsive:true, scales:{
+      x:{ticks:{color:'#8b949e'},grid:{color:'#30363d'}},
+      y:{min:0,max:105,ticks:{color:'#8b949e'},grid:{color:'#30363d'}}
+    },
+    plugins:{legend:{labels:{color:'#8b949e'}}}
+  }
+});
+{% endif %}
+</script>
+{% endblock %}

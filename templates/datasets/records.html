@@ -1,0 +1,144 @@
+{% extends 'base.html' %}
+{% block title %}View Dataset Records — NetGuard AI{% endblock %}
+{% block topbar_title %}<i class="fa fa-table" style="color:var(--accent)"></i> View Dataset Records{% endblock %}
+
+{% block content %}
+<div class="card-ng">
+  <!-- Filters Form -->
+  <form method="get" action="{% url 'view_records' %}" style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:12px;align-items:end;margin-bottom:10px">
+    <div>
+      <label>Search IP / Device / Traffic Type</label>
+      <input type="text" name="q" value="{{ query|default:'' }}" placeholder="e.g. RTR109, 192.168., Video..." style="width:100%;background:#0d1117;border:1px solid var(--border);border-radius:8px;padding:9px 12px;color:var(--text);font-size:13px;outline:none">
+    </div>
+    
+    <div>
+      <label>Protocol</label>
+      <select name="protocol" style="width:100%;background:#0d1117;border:1px solid var(--border);border-radius:8px;padding:9px 12px;color:var(--text);font-size:13px;outline:none">
+        <option value="">All</option>
+        {% for p in protocols %}
+          <option value="{{ p }}" {% if selected_proto == p %}selected{% endif %}>{{ p }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div>
+      <label>Attack Type</label>
+      <select name="attack_type" style="width:100%;background:#0d1117;border:1px solid var(--border);border-radius:8px;padding:9px 12px;color:var(--text);font-size:13px;outline:none">
+        <option value="">All</option>
+        {% for a in attacks %}
+          <option value="{{ a }}" {% if selected_attack == a %}selected{% endif %}>{{ a }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div>
+      <label>Network Status</label>
+      <select name="network_status" style="width:100%;background:#0d1117;border:1px solid var(--border);border-radius:8px;padding:9px 12px;color:var(--text);font-size:13px;outline:none">
+        <option value="">All</option>
+        {% for s in statuses %}
+          <option value="{{ s }}" {% if selected_status == s %}selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div style="display:flex;gap:6px">
+      <button type="submit" class="btn-ng btn-primary-ng" style="padding:9px 16px"><i class="fa fa-filter"></i> Apply</button>
+      <a href="{% url 'view_records' %}" class="btn-ng btn-ghost-ng" style="padding:9px 12px" title="Reset Filters"><i class="fa fa-undo"></i></a>
+    </div>
+  </form>
+</div>
+
+<!-- Records Table -->
+<div class="card-ng" style="padding:10px 0">
+  <div style="padding:10px 20px;display:flex;justify-content:between;align-items:center">
+    <div style="font-size:13px;color:var(--muted)">
+      Showing <strong style="color:var(--white)">{{ page_obj.start_index }}</strong> to <strong style="color:var(--white)">{{ page_obj.end_index }}</strong> of <strong style="color:var(--white)">{{ page_obj.paginator.count }}</strong> records
+    </div>
+  </div>
+  
+  <div style="overflow-x:auto">
+    <table class="table-ng">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Device</th>
+          <th>Source IP</th>
+          <th>Destination IP</th>
+          <th>Protocol</th>
+          <th>Packet Size</th>
+          <th>Bandwidth</th>
+          <th>CPU Usage</th>
+          <th>Anomaly Score</th>
+          <th>Attack Type</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in page_obj %}
+          <tr>
+            <td>{{ r.record_id }}</td>
+            <td><strong style="color:var(--white)">{{ r.device_id }}</strong></td>
+            <td>{{ r.source_ip }}</td>
+            <td>{{ r.destination_ip }}</td>
+            <td><span style="font-size:11px;font-weight:700;color:var(--muted)">{{ r.protocol }}</span></td>
+            <td>{{ r.packet_size }} bytes</td>
+            <td>{{ r.bandwidth_usage_mbps }} Mbps</td>
+            <td>
+              <div style="display:flex;align-items:center;gap:6px">
+                <div style="width:40px;height:6px;background:rgba(255,255,255,.05);border-radius:3px;overflow:hidden">
+                  <div style="height:100%;width:{{ r.cpu_usage_percent }}%;background:{% if r.cpu_usage_percent > 85 %}var(--danger){% elif r.cpu_usage_percent > 65 %}var(--warn){% else %}var(--accent2){% endif %}"></div>
+                </div>
+                <span>{{ r.cpu_usage_percent }}%</span>
+              </div>
+            </td>
+            <td>
+              <span style="color:{% if r.anomaly_score > 0.75 %}var(--danger){% else %}var(--muted){% endif %}">{{ r.anomaly_score }}</span>
+            </td>
+            <td>
+              {% if r.attack_type == 'Normal' %}
+                <span style="color:var(--accent2)">Normal</span>
+              {% else %}
+                <span style="background:rgba(247,129,102,.15);color:var(--danger);padding:1px 6px;border-radius:4px;font-size:11px;font-weight:700">{{ r.attack_type }}</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if r.network_status == 'Normal' %}
+                <span style="color:var(--accent2)"><i class="fa fa-circle-check"></i> Normal</span>
+              {% elif r.network_status == 'Warning' %}
+                <span style="color:var(--warn)"><i class="fa fa-circle-exclamation"></i> Warning</span>
+              {% else %}
+                <span style="color:var(--danger);font-weight:700"><i class="fa fa-circle-xmark"></i> Critical</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="11" style="text-align:center;padding:40px;color:var(--muted)">
+              No records found. Import the dataset database first or refine your search filters.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination Controls -->
+  {% if page_obj.has_other_pages %}
+    <div style="display:flex;justify-content:center;align-items:center;gap:4px;padding:20px 0">
+      {% if page_obj.has_previous %}
+        <a href="?page=1{% if query %}&q={{ query }}{% endif %}{% if selected_proto %}&protocol={{ selected_proto }}{% endif %}{% if selected_attack %}&attack_type={{ selected_attack }}{% endif %}{% if selected_status %}&network_status={{ selected_status }}{% endif %}" class="btn-ng btn-ghost-ng" style="padding:6px 12px"><i class="fa fa-angles-left"></i></a>
+        <a href="?page={{ page_obj.previous_page_number }}{% if query %}&q={{ query }}{% endif %}{% if selected_proto %}&protocol={{ selected_proto }}{% endif %}{% if selected_attack %}&attack_type={{ selected_attack }}{% endif %}{% if selected_status %}&network_status={{ selected_status }}{% endif %}" class="btn-ng btn-ghost-ng" style="padding:6px 12px"><i class="fa fa-angle-left"></i></a>
+      {% endif %}
+
+      <span style="font-size:13px;color:var(--muted);margin:0 10px">
+        Page <strong style="color:var(--white)">{{ page_obj.number }}</strong> of <strong style="color:var(--white)">{{ page_obj.paginator.num_pages }}</strong>
+      </span>
+
+      {% if page_obj.has_next %}
+        <a href="?page={{ page_obj.next_page_number }}{% if query %}&q={{ query }}{% endif %}{% if selected_proto %}&protocol={{ selected_proto }}{% endif %}{% if selected_attack %}&attack_type={{ selected_attack }}{% endif %}{% if selected_status %}&network_status={{ selected_status }}{% endif %}" class="btn-ng btn-ghost-ng" style="padding:6px 12px"><i class="fa fa-angle-right"></i></a>
+        <a href="?page={{ page_obj.paginator.num_pages }}{% if query %}&q={{ query }}{% endif %}{% if selected_proto %}&protocol={{ selected_proto }}{% endif %}{% if selected_attack %}&attack_type={{ selected_attack }}{% endif %}{% if selected_status %}&network_status={{ selected_status }}{% endif %}" class="btn-ng btn-ghost-ng" style="padding:6px 12px"><i class="fa fa-angles-right"></i></a>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+{% block title %}System Alerts — NetGuard AI{% endblock %}
+{% block topbar_title %}<i class="fa fa-bell" style="color:var(--danger)"></i> System Alerts{% endblock %}
+
+{% block content %}
+<div class="section-header">
+  <div style="display:flex;gap:6px">
+    <a href="?status=active" class="tab-pill {% if status_filter == 'active' %}active{% endif %}">Active Alerts</a>
+    <a href="?status=resolved" class="tab-pill {% if status_filter == 'resolved' %}active{% endif %}">Resolved Alerts</a>
+  </div>
+  {% if status_filter == 'active' and page_obj.paginator.count > 0 %}
+    <form method="post" action="{% url 'resolve_all_alerts' %}">
+      {% csrf_token %}
+      <button type="submit" class="btn-ng btn-danger-ng"><i class="fa fa-check-double"></i> Resolve All</button>
+    </form>
+  {% endif %}
+</div>
+
+<!-- Alerts Table Card -->
+<div class="card-ng" style="padding:10px 0">
+  <div style="overflow-x:auto">
+    <table class="table-ng">
+      <thead>
+        <tr>
+          <th>Severity</th>
+          <th>Alert Type</th>
+          <th>Message</th>
+          <th>Linked Record</th>
+          <th>Timestamp</th>
+          {% if status_filter == 'active' %}
+            <th>Action</th>
+          {% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for alert in page_obj %}
+          <tr>
+            <td>
+              {% if alert.severity == 'critical' %}
+                <span style="background:rgba(247,129,102,.15);color:var(--danger);padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700">CRITICAL</span>
+              {% elif alert.severity == 'high' %}
+                <span style="background:rgba(255,166,87,.15);color:var(--warn);padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700">HIGH</span>
+              {% else %}
+                <span style="background:rgba(88,166,255,.15);color:var(--accent);padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700">MEDIUM</span>
+              {% endif %}
+            </td>
+            <td><strong style="color:var(--white)">{{ alert.alert_type }}</strong></td>
+            <td>{{ alert.message }}</td>
+            <td>
+              {% if alert.record %}
+                <span style="color:var(--accent)">#{{ alert.record.record_id }}</span>
+                <span style="color:var(--muted);font-size:11px">({{ alert.record.device_id }})</span>
+              {% else %}
+                <span style="color:var(--muted)">None</span>
+              {% endif %}
+            </td>
+            <td style="color:var(--muted)">{{ alert.timestamp|date:"Y-m-d H:i:s" }}</td>
+            {% if status_filter == 'active' %}
+              <td>
+                <a href="{% url 'resolve_alert' alert.id %}" class="btn-ng btn-green-ng" style="padding:4px 10px;font-size:12px">
+                  <i class="fa fa-check"></i> Resolve
+                </a>
+              </td>
+            {% endif %}
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="6" style="text-align:center;padding:40px;color:var(--muted)">
+              No {% if status_filter == 'active' %}active{% else %}resolved{% endif %} alerts found.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  {% if page_obj.has_other_pages %}
+    <div style="display:flex;justify-content:center;align-items:center;gap:4px;padding:20px 0">
+      {% if page_obj.has_previous %}
+        <a href="?status={{ status_filter }}&page=1" class="btn-ng btn-ghost-ng" style="padding:6px 12px"><i class="fa fa-angles-left"></i></a>
+        <a href="?status={{ status_filter }}&page={{ page_obj.previous_page_number }}" class="btn-ng btn-ghost-ng" style="padding:6px 12px"><i class="fa fa-angle-left"></i></a>
+      {% endif %}
+
+      <span style="font-size:13px;color:var(--muted);margin:0 10px">
+        Page <strong style="color:var(--white)">{{ page_obj.number }}</strong> of <strong style="color:var(--white)">{{ page_obj.paginator.num_pages }}</strong>
+      </span>
+
+      {% if page_obj.has_next %}
+        <a href="?status={{ status_filter }}&page={{ page_obj.next_page_number }}" class="btn-ng btn-ghost-ng" style="padding:6px 12px"><i class="fa fa-angle-right"></i></a>
+        <a href="?status={{ status_filter }}&page={{ page_obj.paginator.num_pages }}" class="btn-ng btn-ghost-ng" style="padding:6px 12px"><i class="fa fa-angles-right"></i></a>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

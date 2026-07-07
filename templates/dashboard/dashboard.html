@@ -1,0 +1,112 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard — NetGuard AI{% endblock %}
+{% block topbar_title %}<i class="fa fa-gauge-high" style="color:var(--accent)"></i> Dashboard{% endblock %}
+
+{% block content %}
+<!-- Stat Cards -->
+<div class="stat-grid">
+  <div class="card-ng accent-blue">
+    <div class="card-title"><i class="fa fa-database"></i> Total Records</div>
+    <div class="card-value">{{ total_records|floatformat:"0" }}</div>
+    <div class="card-sub">Network events in dataset</div>
+  </div>
+  <div class="card-ng accent-green">
+    <div class="card-title"><i class="fa fa-microchip"></i> Avg CPU Usage</div>
+    <div class="card-value">{{ avg_cpu }}%</div>
+    <div class="card-sub">Mean across all devices</div>
+  </div>
+  <div class="card-ng accent-warn">
+    <div class="card-title"><i class="fa fa-clock"></i> Avg Latency</div>
+    <div class="card-value">{{ avg_latency }} ms</div>
+    <div class="card-sub">Network round-trip time</div>
+  </div>
+  <div class="card-ng accent-red">
+    <div class="card-title"><i class="fa fa-triangle-exclamation"></i> Critical Status</div>
+    <div class="card-value">{{ critical_pct }}%</div>
+    <div class="card-sub">Of all recorded events</div>
+  </div>
+</div>
+
+<!-- Charts Row -->
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:24px">
+  <div class="chart-wrap">
+    <div class="section-title" style="margin-bottom:12px"><i class="fa fa-chart-pie"></i> Attack Distribution</div>
+    <canvas id="attackPie" height="220"></canvas>
+  </div>
+  <div class="chart-wrap">
+    <div class="section-title" style="margin-bottom:12px"><i class="fa fa-chart-pie"></i> Network Status</div>
+    <canvas id="statusPie" height="220"></canvas>
+  </div>
+  <div class="chart-wrap">
+    <div class="section-title" style="margin-bottom:12px"><i class="fa fa-chart-bar"></i> Protocol Traffic</div>
+    <canvas id="protocolBar" height="220"></canvas>
+  </div>
+</div>
+
+<!-- Model Status Row -->
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+  <div class="card-ng">
+    <div class="section-header">
+      <div class="section-title"><i class="fa fa-shield-halved"></i> Attack Detection Model</div>
+      {% if attack_trained %}
+        <span style="background:rgba(63,185,80,.15);color:#3fb950;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700">✓ Trained</span>
+      {% else %}
+        <span style="background:rgba(255,166,87,.15);color:#ffa657;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700">Not Trained</span>
+      {% endif %}
+    </div>
+    {% if best_attack %}
+    <div style="margin-bottom:8px;font-size:13px;color:var(--muted)">Best: <strong style="color:var(--white)">{{ best_attack.algorithm }}</strong></div>
+    <div style="font-size:13px;color:var(--muted);margin-bottom:10px">
+      Accuracy: <strong style="color:var(--accent)">{{ best_attack.accuracy }}%</strong> &nbsp;|&nbsp;
+      F1: <strong style="color:var(--purple)">{{ best_attack.f1_score }}%</strong>
+    </div>
+    <div class="prog-track"><div class="prog-fill" style="width:{{ best_attack.accuracy }}%;background:var(--accent)"></div></div>
+    {% else %}
+    <p style="font-size:13px;color:var(--muted)">No model trained yet.</p>
+    {% endif %}
+    <div style="margin-top:14px;display:flex;gap:8px">
+      <a href="/training/" class="btn-ng btn-primary-ng"><i class="fa fa-play"></i> Train</a>
+      <a href="/prediction/attack/" class="btn-ng btn-ghost-ng"><i class="fa fa-search"></i> Predict</a>
+    </div>
+  </div>
+
+  <div class="card-ng">
+    <div class="section-header">
+      <div class="section-title"><i class="fa fa-heartbeat"></i> Network Status Model</div>
+      {% if status_trained %}
+        <span style="background:rgba(63,185,80,.15);color:#3fb950;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700">✓ Trained</span>
+      {% else %}
+        <span style="background:rgba(255,166,87,.15);color:#ffa657;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700">Not Trained</span>
+      {% endif %}
+    </div>
+    {% if best_status %}
+    <div style="margin-bottom:8px;font-size:13px;color:var(--muted)">Best: <strong style="color:var(--white)">{{ best_status.algorithm }}</strong></div>
+    <div style="font-size:13px;color:var(--muted);margin-bottom:10px">
+      Accuracy: <strong style="color:var(--accent2)">{{ best_status.accuracy }}%</strong> &nbsp;|&nbsp;
+      F1: <strong style="color:var(--purple)">{{ best_status.f1_score }}%</strong>
+    </div>
+    <div class="prog-track"><div class="prog-fill" style="width:{{ best_status.accuracy }}%;background:var(--accent2)"></div></div>
+    {% else %}
+    <p style="font-size:13px;color:var(--muted)">No model trained yet.</p>
+    {% endif %}
+    <div style="margin-top:14px;display:flex;gap:8px">
+      <a href="/training/" class="btn-ng btn-green-ng"><i class="fa fa-play"></i> Train</a>
+      <a href="/prediction/status/" class="btn-ng btn-ghost-ng"><i class="fa fa-search"></i> Predict</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const COLORS = ['#58a6ff','#3fb950','#f78166','#d2a8ff','#ffa657','#79c0ff'];
+const cfg = (labels,data,type,extra={}) => ({
+  type, data:{labels,datasets:[{data,backgroundColor:COLORS,...extra}]},
+  options:{responsive:true,plugins:{legend:{labels:{color:'#8b949e',font:{size:11}}}},
+    ...( type==='bar'?{scales:{x:{ticks:{color:'#8b949e'},grid:{color:'#30363d'}},y:{ticks:{color:'#8b949e'},grid:{color:'#30363d'}}}}:{} )}
+});
+new Chart(document.getElementById('attackPie'),   cfg({{ attack_labels|safe }},  {{ attack_values|safe }},  'pie'));
+new Chart(document.getElementById('statusPie'),   cfg({{ status_labels|safe }},  {{ status_values|safe }},  'pie'));
+new Chart(document.getElementById('protocolBar'), cfg({{ proto_labels|safe }},   {{ proto_values|safe }},   'bar',{borderRadius:6,borderSkipped:false}));
+</script>
+{% endblock %}

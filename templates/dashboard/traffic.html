@@ -1,0 +1,349 @@
+{% extends 'base.html' %}
+{% block title %}Traffic Monitoring — NetGuard AI{% endblock %}
+{% block topbar_title %}<i class="fa fa-chart-line" style="color:var(--accent2)"></i> Live Traffic Monitor{% endblock %}
+
+{% block content %}
+{% if error %}
+<div class="alert-ng alert-danger"><i class="fa fa-circle-xmark"></i> {{ error }}</div>
+<a href="{% url 'dataset_home' %}" class="btn-ng btn-primary-ng"><i class="fa fa-upload"></i> Go to Upload Page</a>
+{% else %}
+
+<!-- Live Stats Summary Row -->
+<div class="stat-grid">
+  <div class="card-ng accent-blue">
+    <div class="card-title"><i class="fa fa-server"></i> Active Connections</div>
+    <div class="card-value" id="activeConnectionsVal">-</div>
+    <div class="card-sub">Simulated active network sessions</div>
+  </div>
+  <div class="card-ng accent-green">
+    <div class="card-title"><i class="fa fa-arrow-trend-up"></i> Throughput</div>
+    <div class="card-value" id="throughputVal">- Mbps</div>
+    <div class="card-sub">Real-time data flow rate</div>
+  </div>
+  <div class="card-ng accent-warn">
+    <div class="card-title"><i class="fa fa-wifi"></i> Bandwidth Usage</div>
+    <div class="card-value" id="bandwidthVal">- Mbps</div>
+    <div class="card-sub">Current channel utilisation</div>
+  </div>
+  <div class="card-ng accent-purple">
+    <div class="card-title"><i class="fa fa-box"></i> Avg Packet Size</div>
+    <div class="card-value" id="packetSizeVal">- bytes</div>
+    <div class="card-sub">Average size of captured packets</div>
+  </div>
+</div>
+
+<!-- Real-time Charts Row -->
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px">
+  <div class="chart-wrap">
+    <div class="section-title" style="margin-bottom:12px"><i class="fa fa-chart-line"></i> Bandwidth vs. Throughput (Live)</div>
+    <canvas id="liveBandwidthChart" height="150"></canvas>
+  </div>
+  <div class="chart-wrap">
+    <div class="section-title" style="margin-bottom:12px"><i class="fa fa-microchip"></i> CPU vs. Memory Utilization (Live)</div>
+    <canvas id="liveCpuChart" height="150"></canvas>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:2fr 1fr;gap:20px;margin-bottom:20px">
+  <!-- Device Comparison Bar Chart -->
+  <div class="chart-wrap">
+    <div class="section-title" style="margin-bottom:12px"><i class="fa fa-network-wired"></i> Average Metrics by Device ID</div>
+    <canvas id="deviceBarChart" height="130"></canvas>
+  </div>
+
+  <!-- Simulation Control Card -->
+  <div class="card-ng" style="display:flex;flex-direction:column;justify-content:center;text-align:center;padding:24px">
+    <div style="font-size:36px;margin-bottom:12px">⚡</div>
+    <div class="section-title" style="justify-content:center">Monitoring Engine</div>
+    <p style="font-size:12.5px;color:var(--muted);margin-top:8px;line-height:1.5">
+      The monitoring engine processes simulated live captured frames from network devices, extracting flow telemetry and computing classifications.
+    </p>
+    <div style="margin-top:16px;display:flex;justify-content:center;gap:10px">
+      <button class="btn-ng btn-green-ng" id="btnToggleSim" onclick="toggleSimulation()">
+        <i class="fa fa-pause" id="simIcon"></i> <span id="simText">Pause Monitor</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Live Capture Log Table -->
+<div class="card-ng">
+  <div class="section-title" style="margin-bottom:14px"><i class="fa fa-receipt"></i> Captured Frame Telemetry Log</div>
+  <div style="overflow-x:auto">
+    <table class="table-ng" id="liveLogTable">
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Device</th>
+          <th>Source IP</th>
+          <th>Destination IP</th>
+          <th>Proto</th>
+          <th>Packet Size</th>
+          <th>CPU</th>
+          <th>Anomaly</th>
+          <th>Attack Type</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="liveLogBody">
+        <!-- Appended by JavaScript -->
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if not error %}
+<script>
+// Initial chart data
+const initialData = JSON.parse('{{ chart_data|safe }}');
+const deviceMetrics = JSON.parse('{{ device_metrics|safe }}');
+const devices = {{ devices|safe }};
+
+// Set up chart containers
+const ctxBandwidth = document.getElementById('liveBandwidthChart').getContext('2d');
+const ctxCpu = document.getElementById('liveCpuChart').getContext('2d');
+const ctxDevice = document.getElementById('deviceBarChart').getContext('2d');
+
+// Chart Colors
+const blueColor = '#58a6ff';
+const greenColor = '#3fb950';
+const redColor = '#f78166';
+const purpleColor = '#d2a8ff';
+
+// Live Bandwidth & Throughput Chart
+const bandwidthChart = new Chart(ctxBandwidth, {
+  type: 'line',
+  data: {
+    labels: initialData.timestamps,
+    datasets: [
+      {
+        label: 'Bandwidth (Mbps)',
+        data: initialData.bandwidth,
+        borderColor: blueColor,
+        backgroundColor: 'rgba(88, 166, 255, 0.1)',
+        fill: true,
+        tension: 0.3,
+        borderWidth: 2,
+        pointRadius: 1
+      },
+      {
+        label: 'Throughput (Mbps)',
+        data: initialData.throughput,
+        borderColor: greenColor,
+        backgroundColor: 'rgba(63, 185, 80, 0.1)',
+        fill: true,
+        tension: 0.3,
+        borderWidth: 2,
+        pointRadius: 1
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    scales: {
+      x: { grid: { color: '#30363d' }, ticks: { font: { size: 9 } } },
+      y: { grid: { color: '#30363d' }, beginAtZero: true }
+    },
+    plugins: { legend: { labels: { font: { size: 10 } } } }
+  }
+});
+
+// Live CPU & Memory Utilization Chart
+const cpuChart = new Chart(ctxCpu, {
+  type: 'line',
+  data: {
+    labels: initialData.timestamps,
+    datasets: [
+      {
+        label: 'CPU Usage (%)',
+        data: initialData.cpu,
+        borderColor: redColor,
+        borderDash: [5, 5],
+        fill: false,
+        tension: 0.3,
+        borderWidth: 2,
+        pointRadius: 1
+      },
+      {
+        label: 'Memory Usage (%)',
+        data: initialData.memory,
+        borderColor: purpleColor,
+        fill: false,
+        tension: 0.3,
+        borderWidth: 2,
+        pointRadius: 1
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    scales: {
+      x: { grid: { color: '#30363d' }, ticks: { font: { size: 9 } } },
+      y: { grid: { color: '#30363d' }, min: 0, max: 100 }
+    },
+    plugins: { legend: { labels: { font: { size: 10 } } } }
+  }
+});
+
+// Device Bar Chart
+const deviceBandwidths = [];
+const deviceCPUs = [];
+devices.forEach(d => {
+  deviceBandwidths.push(deviceMetrics[d].bandwidth_usage_mbps);
+  deviceCPUs.push(deviceMetrics[d].cpu_usage_percent);
+});
+
+new Chart(ctxDevice, {
+  type: 'bar',
+  data: {
+    labels: devices,
+    datasets: [
+      {
+        label: 'Avg Bandwidth (Mbps)',
+        data: deviceBandwidths,
+        backgroundColor: blueColor,
+        borderRadius: 4
+      },
+      {
+        label: 'Avg CPU (%)',
+        data: deviceCPUs,
+        backgroundColor: redColor,
+        borderRadius: 4
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    scales: {
+      x: { grid: { display: false } },
+      y: { grid: { color: '#30363d' }, beginAtZero: true }
+    }
+  }
+});
+
+// Simulation logic
+let simIntervalId = null;
+let isSimRunning = false;
+
+function fetchLiveRecord() {
+  fetch("{% url 'live_traffic_feed' %}")
+    .then(response => response.json())
+    .then(data => {
+      if (data.error) return;
+
+      // Update Summary Cards
+      document.getElementById('activeConnectionsVal').innerText = data.active_connections.toLocaleString();
+      document.getElementById('throughputVal').innerText = data.throughput_mbps + ' Mbps';
+      document.getElementById('bandwidthVal').innerText = data.bandwidth_usage_mbps + ' Mbps';
+      document.getElementById('packetSizeVal').innerText = data.packet_size + ' bytes';
+
+      // Update Time-Series Charts
+      // Shift timestamps
+      bandwidthChart.data.labels.push(data.timestamp);
+      bandwidthChart.data.labels.shift();
+      bandwidthChart.data.datasets[0].data.push(data.bandwidth_usage_mbps);
+      bandwidthChart.data.datasets[0].data.shift();
+      bandwidthChart.data.datasets[1].data.push(data.throughput_mbps);
+      bandwidthChart.data.datasets[1].data.shift();
+      bandwidthChart.update('none'); // Update without animation for performance
+
+      cpuChart.data.labels.push(data.timestamp);
+      cpuChart.data.labels.shift();
+      cpuChart.data.datasets[0].data.push(data.cpu_usage_percent);
+      cpuChart.data.datasets[0].data.shift();
+      cpuChart.data.datasets[1].data.push(data.memory_usage_percent);
+      cpuChart.data.datasets[1].data.shift();
+      cpuChart.update('none');
+
+      // Prepend to telemetry table
+      const tbody = document.getElementById('liveLogBody');
+      const row = document.createElement('tr');
+      
+      let badgeHtml = '';
+      if (data.attack_type === 'Normal') {
+        badgeHtml = `<span style="color:var(--accent2)">Normal</span>`;
+      } else {
+        badgeHtml = `<span style="background:rgba(247,129,102,.15);color:var(--danger);padding:1px 6px;border-radius:4px;font-size:11px;font-weight:700">${data.attack_type}</span>`;
+      }
+
+      let statusHtml = '';
+      if (data.network_status === 'Normal') {
+        statusHtml = `<span style="color:var(--accent2)"><i class="fa fa-circle-check"></i> Normal</span>`;
+      } else if (data.network_status === 'Warning') {
+        statusHtml = `<span style="color:var(--warn)"><i class="fa fa-circle-exclamation"></i> Warning</span>`;
+      } else {
+        statusHtml = `<span style="color:var(--danger);font-weight:700"><i class="fa fa-circle-xmark"></i> Critical</span>`;
+      }
+
+      row.innerHTML = `
+        <td style="color:var(--muted)">${data.timestamp}</td>
+        <td><strong style="color:var(--white)">${data.device_id}</strong></td>
+        <td>${data.source_ip}</td>
+        <td>${data.destination_ip}</td>
+        <td><span style="font-size:11px;font-weight:700;color:var(--muted)">${data.protocol}</span></td>
+        <td>${data.packet_size} B</td>
+        <td>${data.cpu_usage_percent}%</td>
+        <td><span style="color:${data.anomaly_score > 0.75 ? 'var(--danger)' : 'var(--muted)'}">${data.anomaly_score}</span></td>
+        <td>${badgeHtml}</td>
+        <td>${statusHtml}</td>
+      `;
+      
+      // Flash row color depending on security classification
+      if (data.attack_type !== 'Normal') {
+        row.style.background = 'rgba(247,129,102,0.08)';
+      }
+      
+      tbody.insertBefore(row, tbody.firstChild);
+
+      // Truncate table to max 12 items
+      if (tbody.children.length > 12) {
+        tbody.removeChild(tbody.lastChild);
+      }
+    });
+}
+
+function startSimulation() {
+  if (!isSimRunning) {
+    // Run once immediately
+    fetchLiveRecord();
+    simIntervalId = setInterval(fetchLiveRecord, 2000);
+    isSimRunning = true;
+    
+    // UI update
+    document.getElementById('simIcon').className = 'fa fa-pause';
+    document.getElementById('simText').innerText = 'Pause Monitor';
+    document.getElementById('btnToggleSim').className = 'btn-ng btn-green-ng';
+  }
+}
+
+function stopSimulation() {
+  if (isSimRunning) {
+    clearInterval(simIntervalId);
+    isSimRunning = false;
+    
+    // UI update
+    document.getElementById('simIcon').className = 'fa fa-play';
+    document.getElementById('simText').innerText = 'Resume Monitor';
+    document.getElementById('btnToggleSim').className = 'btn-ng btn-primary-ng';
+  }
+}
+
+function toggleSimulation() {
+  if (isSimRunning) {
+    stopSimulation();
+  } else {
+    startSimulation();
+  }
+}
+
+// Start on page load
+window.onload = function() {
+  startSimulation();
+};
+</script>
+{% endif %}
+{% endblock %}

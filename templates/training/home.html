@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% block title %}Train Models — NetGuard AI{% endblock %}
+{% block topbar_title %}<i class="fa fa-brain" style="color:var(--accent)"></i> Model Training{% endblock %}
+{% block content %}
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+
+  <div class="card-ng accent-blue">
+    <div class="section-title" style="margin-bottom:12px"><i class="fa fa-shield-halved"></i> Attack Detection Training</div>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:16px;line-height:1.6">
+      Trains <strong style="color:var(--white)">4 classifiers</strong> (Random Forest, Decision Tree, Gradient Boosting, KNN)
+      on 50,000 network records to detect: Normal, DDoS, PortScan, Botnet, BruteForce.
+    </p>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:16px">
+      <span style="margin-right:12px">📊 Target: <code style="color:var(--accent)">attack_type</code></span>
+      <span>🔢 Features: 11 network metrics</span>
+    </div>
+    {% if attack_trained %}
+    <div class="alert-ng alert-success" style="margin-bottom:12px"><i class="fa fa-circle-check"></i> Previously trained. Re-train to refresh.</div>
+    {% endif %}
+    <form method="post" action="/training/train/attack/">
+      {% csrf_token %}
+      <button class="btn-ng btn-primary-ng" type="submit">
+        <i class="fa fa-play"></i> Train Attack Models
+      </button>
+      {% if attack_trained %}
+      <a href="/training/results/attack/" class="btn-ng btn-ghost-ng" style="margin-left:8px">
+        <i class="fa fa-chart-bar"></i> View Results
+      </a>
+      {% endif %}
+    </form>
+    <p style="font-size:11px;color:var(--muted);margin-top:10px">⏳ Training takes ~60–90 seconds</p>
+  </div>
+
+  <div class="card-ng accent-green">
+    <div class="section-title" style="margin-bottom:12px"><i class="fa fa-heartbeat"></i> Network Status Training</div>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:16px;line-height:1.6">
+      Trains <strong style="color:var(--white)">4 classifiers</strong> to predict network health state:
+      Normal, Warning, Critical — enabling proactive issue detection.
+    </p>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:16px">
+      <span style="margin-right:12px">📊 Target: <code style="color:var(--accent2)">network_status</code></span>
+      <span>🔢 Features: 11 network metrics</span>
+    </div>
+    {% if status_trained %}
+    <div class="alert-ng alert-success" style="margin-bottom:12px"><i class="fa fa-circle-check"></i> Previously trained. Re-train to refresh.</div>
+    {% endif %}
+    <form method="post" action="/training/train/status/">
+      {% csrf_token %}
+      <button class="btn-ng btn-green-ng" type="submit">
+        <i class="fa fa-play"></i> Train Status Models
+      </button>
+      {% if status_trained %}
+      <a href="/training/results/status/" class="btn-ng btn-ghost-ng" style="margin-left:8px">
+        <i class="fa fa-chart-bar"></i> View Results
+      </a>
+      {% endif %}
+    </form>
+    <p style="font-size:11px;color:var(--muted);margin-top:10px">⏳ Training takes ~60–90 seconds</p>
+  </div>
+</div>
+
+<div class="card-ng" style="margin-top:20px">
+  <div class="section-title" style="margin-bottom:12px"><i class="fa fa-list"></i> Dataset Overview</div>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;font-size:12px">
+    <div style="background:#0d1117;padding:10px;border-radius:8px;border:1px solid var(--border)">
+      <div style="color:var(--muted)">Total Records</div>
+      <div style="font-size:20px;font-weight:700;color:var(--white)">50,000</div>
+    </div>
+    <div style="background:#0d1117;padding:10px;border-radius:8px;border:1px solid var(--border)">
+      <div style="color:var(--muted)">Feature Columns</div>
+      <div style="font-size:20px;font-weight:700;color:var(--accent)">11</div>
+    </div>
+    <div style="background:#0d1117;padding:10px;border-radius:8px;border:1px solid var(--border)">
+      <div style="color:var(--muted)">Attack Classes</div>
+      <div style="font-size:20px;font-weight:700;color:var(--danger)">5</div>
+    </div>
+    <div style="background:#0d1117;padding:10px;border-radius:8px;border:1px solid var(--border)">
+      <div style="color:var(--muted)">Status Classes</div>
+      <div style="font-size:20px;font-weight:700;color:var(--accent2)">3</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
